@@ -1685,16 +1685,11 @@ void GLCanvas3D::on_change_color_mode(bool is_dark, bool reinit) {
 void GLCanvas3D::set_as_dirty()
 {
     m_dirty = true;
-#if defined(__linux__)
-    // Wayland EGL can starve wxEVT_IDLE after loading a file or switching
-    // tabs. Arm the timer-backed render fallback so the new scene paints.
-    kick_render_fallback();
-#endif
 }
 
 void GLCanvas3D::kick_render_fallback()
 {
-#if defined(__WXOSX__) || defined(__linux__)
+#if defined(__WXOSX__)
     // STUDIO-18472: when a canvas is brought to front by a tab switch its first
     // frame (and the scene loaded by reload_print/do_reslice) is normally drawn
     // from wxEVT_IDLE. After the Filament Manager WKWebView churn idle is starved
@@ -4921,7 +4916,7 @@ void GLCanvas3D::on_render_timer(wxTimerEvent& evt)
 
 void GLCanvas3D::_ensure_render_fallback_running()
 {
-#if defined(__WXOSX__) || defined(__linux__)
+#if defined(__WXOSX__)
     // Root cause (STUDIO-18472): on macOS wxWidgets only emits wxEVT_IDLE from
     // the CFRunLoop's kCFRunLoopBeforeWaiting observer, i.e. only when the run
     // loop is about to sleep. After visiting the Filament Manager tab its
