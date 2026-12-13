@@ -163,8 +163,8 @@ index 7e78b9897d..c791ce1328 100644
 -        wl_callback_add_listener(m_wlFrameCallbackHandler,
 -                                 &wl_frame_listener, this);
 +
-+        // Create the sub-surface only after the GTK widget is mapped: the
-+        // widget's underlying Wayland surface may not exist before that.
++        // Create the sub-surface when the GTK widget is mapped: the widget's
++        // underlying Wayland surface may not exist before that.
 +        gtk_widget_add_events(m_widget, GDK_STRUCTURE_MASK);
 +        g_signal_connect(m_widget, "map-event",
 +                         G_CALLBACK(gtk_glcanvas_map_callback), this);
@@ -173,7 +173,7 @@ index 7e78b9897d..c791ce1328 100644
          g_signal_connect(m_widget, "size-allocate",
                           G_CALLBACK(gtk_glcanvas_size_callback), this);
      }
-@@ -515,6 +556,74 @@ bool wxGLCanvasEGL::CreateSurface()
+@@ -515,6 +556,85 @@ bool wxGLCanvasEGL::CreateSurface()
      return true;
  }
 
@@ -219,11 +219,22 @@ index 7e78b9897d..c791ce1328 100644
 +void wxGLCanvasEGL::CreateWaylandSubsurface()
 +{
 +#ifdef GDK_WINDOWING_WAYLAND
-+    if ( !gtk_widget_get_mapped(m_widget) || m_wlSubsurface )
++    if ( m_wlSubsurface )
++        return;
++
++    // "map-event" may be emitted before gtk_widget_get_mapped() returns true,
++    // so do not require the mapped flag here. The GdkWindow and its Wayland
++    // surface already exist once the widget has been realized.
++    if ( !m_wlSurface || !m_wlSubcompositor )
 +        return;
 +
 +    GdkWindow *window = GTKGetDrawingWindow();
++    if ( !window )
++        return;
++
 +    struct wl_surface *surface = gdk_wayland_window_get_wl_surface(window);
++    if ( !surface )
++        return;
 +
 +    m_wlSubsurface = wl_subcompositor_get_subsurface(m_wlSubcompositor,
 +                                                     m_wlSurface,
@@ -248,7 +259,7 @@ index 7e78b9897d..c791ce1328 100644
  wxGLCanvasEGL::~wxGLCanvasEGL()
  {
      if ( m_config && m_config != ms_glEGLConfig )
-@@ -522,10 +631,9 @@ wxGLCanvasEGL::~wxGLCanvasEGL()
+@@ -522,9 +642,8 @@ wxGLCanvasEGL::~wxGLCanvasEGL()
      if ( m_surface )
          eglDestroySurface(m_display, m_surface);
  #ifdef GDK_WINDOWING_WAYLAND
